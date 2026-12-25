@@ -11,6 +11,10 @@ Open Graph tags, plus a 1200x630 preview image at /og/<id>.jpg taken
 from the essay's own photograph.  A person opening one is sent straight
 on to the essay; a preview crawler reads the tags and stops there.
 
+An essay whose lede is a video has no photograph to take that picture
+from, so one can be put in og-src/<id>.jpg by hand -- a file there wins
+over everything else, and is kept when this is re-run.
+
 While an essay is open the site rewrites the address bar to its page
 here, so one of these must exist for every essay on the page.
 
@@ -142,7 +146,10 @@ def main():
     fallback = os.path.join(ROOT, 'og.jpg')
     for pid, p in posts.items():
         out = os.path.join(ROOT, 'og', pid + '.jpg')
-        if p.get('photo'):
+        given = os.path.join(ROOT, 'og-src', pid + '.jpg')
+        if os.path.exists(given):
+            preview_image(open(given, 'rb').read(), out)
+        elif p.get('photo'):
             preview_image(p['photo'], out)
         else:
             # every essay must have a page: while one is open the site puts
