@@ -1,0 +1,72 @@
+name: Share pages
+
+# The site is one big index.html, and the author edits and publishes it
+# from his phone. The small per-essay pages under p/ -- the ones that
+# WhatsApp, Facebook and the rest read for a title and a picture -- are
+# generated from it, and the editor in the page cannot write them. So
+# rebuild them here whenever the page itself changes, and he never has
+# to think about it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - og-src/**
+      - tools/make-share-pages.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: share-pages
+  cancel-in-progress: true
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # pinned, so the generated JPEGs stay byte-for-byte the same and
+      # the repository does not churn on every unrelated edit
+      - run: pip install Pillow==13.0.0
+
+      - run: python tools/make-share-pages.py
+
+      - name: Commit whatever changed
+        run: |
+          set -eu
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain p og)" ]; then
+            echo "The share pages were already up to date."
+            exit 0
+          fi
+          git add p og
+          git commit -m "Rebuild the share pages"
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "Pushed on attempt $attempt."
+              exit 0
+            fi
+            # someone published while this ran: start again from the newest
+            # index.html rather than pushing a rebuild of the older one
+            echo "Push rejected, rebuilding against the newest main."
+            git fetch origin main
+            git reset --hard origin/main
+            python tools/make-share-pages.py
+            git add p og
+            if git diff --cached --quiet; then
+              echo "Nothing left to do."
+              exit 0
+            fi
+            git commit -m "Rebuild the share pages"
+          done
+          echo "Could not push after three attempts." >&2
+          exit 1
