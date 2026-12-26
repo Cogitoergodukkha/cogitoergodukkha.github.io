@@ -1521,6 +1521,26 @@ body.is-editing .field{background:rgba(94,148,129,.14);border-bottom-color:var(-
   }
   applyDraft();
 
+  /* Deleting a paragraph in the browser -- especially on a phone, where
+     there is no easy way to pull the next line up -- leaves the empty
+     block behind, and an empty block reads as a double-sized gap.
+     Nothing on this page is meant to be a blank block, so drop them:
+     on loading, and again whenever editing stops. A block holding a
+     picture or the video is never blank, whatever its text says. */
+  function dropBlanks(){
+    var MEDIA = 'img, iframe, video, svg, picture, figure, canvas';
+    var KEEP  = 'post__date';
+    Array.prototype.slice.call(
+      document.querySelectorAll('article.post p, article.post div, article.post h2')
+    ).forEach(function(el){
+      if (el.className && el.className.indexOf(KEEP) > -1) return;
+      if (el.querySelector(MEDIA)) return;
+      if (el.textContent.replace(/[\s\u00a0\u3000\u200b]+/g, '') !== '') return;
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+  dropBlanks();
+
   /* ---------------- titles and order, read from the page ---------- */
   function titleOf(el){
     var t = el.querySelector('.post__title');
@@ -1901,7 +1921,7 @@ body.is-editing .field{background:rgba(94,148,129,.14);border-bottom-color:var(-
     bToggle.textContent = on ? '停止編輯' : '開始編輯';
     bToggle.classList.toggle('primary', !on);
     if (on) note('直接點任何一段文字就可以改', 'ok');
-    else { was.forEach(flatten); saveDraft(); readPosts(); retitle(); }
+    else { was.forEach(flatten); dropBlanks(); saveDraft(); readPosts(); retitle(); }
   }
 
   bToggle.addEventListener('click', function(){ setEditing(!editing); });
