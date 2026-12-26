@@ -1982,8 +1982,18 @@ body.is-editing .field{background:rgba(94,148,129,.14);border-bottom-color:var(-
     if (!v) { say(tokState, '先貼上權杖', 'bad'); return; }
     ls(function(){ localStorage.setItem(K_TOKEN, v); });
     tokIn.value = '';
-    say(tokState, '已記住', 'ok');
-    markLoadedVersion();
+    /* Saying "remembered" proves nothing: a token that has expired, or
+       that was made for the wrong repository, only fails later, when
+       publishing -- and that line is easy to miss on a phone. So try it
+       here, on the spot, and say what came back. */
+    if (!repoApi()) { say(tokState, '已記住', 'ok'); return; }
+    say(tokState, '檢查中⋯');
+    liveSha(v).then(function(sha){
+      rememberSha(sha);
+      say(tokState, '已記住 · 權杖有效 ✓', 'ok');
+    }).catch(function(e){
+      say(tokState, '已記住，但用不了 · ' + e.message, 'bad');
+    });
   });
   document.getElementById('ed-token-clear').addEventListener('click', function(){
     ls(function(){ localStorage.removeItem(K_TOKEN); });
